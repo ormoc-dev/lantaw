@@ -178,19 +178,83 @@ export async function FriendsView(root) {
   /** Peer’s last_read_at for the open thread (synced seen receipts). */
   let peerReadAt = null;
 
-  const syncChatUrl = () => {
-    const path = (location.hash.replace(/^#/, "") || "/").split("?")[0];
-    if (path !== "/friends") return;
+  const friendsHash = (chatId = null) => {
     const params = new URLSearchParams(
       (location.hash.replace(/^#/, "") || "").split("?")[1] || ""
     );
-    if (tab === "chat" && activeChatId) params.set("chat", activeChatId);
+    if (chatId) params.set("chat", chatId);
     else params.delete("chat");
     const qs = params.toString();
-    const next = `#/friends${qs ? `?${qs}` : ""}`;
-    if (location.hash === next) return;
-    history.replaceState(history.state, "", `${location.pathname}${location.search}${next}`);
+    return `#/friends${qs ? `?${qs}` : ""}`;
   };
+
+  const friendsUrl = (hash) => `${location.pathname}${location.search}${hash}`;
+
+  const seedFriendsChatHistory = (chatId) => {
+    if (!chatId || chatIdFromHash() !== chatId) return;
+    if (history.state?.lantawFriendsChat === chatId) return;
+    const prior =
+      history.state && typeof history.state === "object" && !history.state.lantawFriendsChat
+        ? history.state
+        : {};
+    history.replaceState(prior, "", friendsUrl(friendsHash()));
+    history.pushState({ lantawFriendsChat: chatId }, "", friendsUrl(friendsHash(chatId)));
+  };
+
+  const syncChatUrl = () => {
+    const path = (location.hash.replace(/^#/, "") || "/").split("?")[0];
+    if (path !== "/friends") return;
+    const nextChat = tab === "chat" && activeChatId ? activeChatId : null;
+    const next = friendsHash(nextChat);
+    if (location.hash === next) {
+      if (nextChat) seedFriendsChatHistory(nextChat);
+      return;
+    }
+    const curChat = chatIdFromHash();
+    if (nextChat && !curChat) {
+      history.pushState({ lantawFriendsChat: nextChat }, "", friendsUrl(next));
+      return;
+    }
+    const state = nextChat
+      ? { lantawFriendsChat: nextChat }
+      : history.state?.lantawFriendsChat
+        ? {}
+        : history.state;
+    history.replaceState(state, "", friendsUrl(next));
+  };
+
+  const leaveChatThread = () => {
+    if (history.state?.lantawFriendsChat && chatIdFromHash()) {
+      history.back();
+      return;
+    }
+    activeChatId = null;
+    unsubChat?.();
+    renderShell();
+    renderPanel();
+  };
+
+  const applyFriendsHash = () => {
+    const path = (location.hash.replace(/^#/, "") || "/").split("?")[0];
+    if (path !== "/friends") return false;
+    const id = chatIdFromHash();
+    if (id) {
+      if (tab === "chat" && activeChatId === id) return false;
+      tab = "chat";
+      activeChatId = id;
+      seedFriendsChatHistory(id);
+      renderShell();
+      renderPanel();
+      return true;
+    }
+    if (!activeChatId) return false;
+    activeChatId = null;
+    unsubChat?.();
+    renderShell();
+    renderPanel();
+    return true;
+  };
+  if (tab === "chat" && activeChatId) seedFriendsChatHistory(activeChatId);
   let unsubChat = null;
   let unsubPage = null;
   let unsubWatchDoc = null;
@@ -2035,10 +2099,7 @@ export async function FriendsView(root) {
       bindInboxListActions(panel);
       panel.querySelectorAll("[data-chat-back]").forEach((btn) => {
         btn.addEventListener("click", () => {
-          activeChatId = null;
-          unsubChat?.();
-          renderShell();
-          renderPanel();
+          leaveChatThread();
         });
       });
       panel.querySelector('[data-tab="watch"]')?.addEventListener("click", () => {
@@ -3940,6 +4001,7 @@ export async function FriendsView(root) {
         document.body.classList.remove("is-friends-chat", "is-friends-chat-kb", "is-note-page");
       },
       resume() {
+        if (applyFriendsHash()) return;
         syncChatLock();
         if (tab === "chat" && !activeChatId) paintInboxList();
       },
@@ -3985,6 +4047,7 @@ export async function FriendsView(root) {
       document.body.classList.remove("is-friends-chat", "is-friends-chat-kb", "is-note-page");
     },
     resume() {
+      if (applyFriendsHash()) return;
       syncChatLock();
       if (tab === "chat" && !activeChatId) {
         paintInboxList();

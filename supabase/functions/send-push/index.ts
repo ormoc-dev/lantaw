@@ -26,6 +26,7 @@ type PushBody = {
   actions?: { action: string; title: string }[];
   data?: Record<string, unknown>;
   requireInteraction?: boolean;
+  icon?: string;
 };
 
 Deno.serve(async (req) => {
@@ -88,6 +89,7 @@ Deno.serve(async (req) => {
       kind: payload.kind || "generic",
       actions: Array.isArray(payload.actions) ? payload.actions.slice(0, 2) : [],
       requireInteraction: Boolean(payload.requireInteraction),
+      icon: safePushIcon(payload.icon),
       data: {
         ...(payload.data || {}),
         url: payload.url || "#/friends",
@@ -126,6 +128,18 @@ Deno.serve(async (req) => {
     );
   }
 });
+
+function safePushIcon(url?: string) {
+  const raw = String(url || "").trim();
+  if (!raw) return undefined;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") return parsed.href;
+  } catch {
+    /* ignore */
+  }
+  return undefined;
+}
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {

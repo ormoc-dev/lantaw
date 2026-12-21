@@ -1,5 +1,5 @@
 import { getSupabase } from "../lib/supabase.js";
-import { getUser } from "./authService.js";
+import { getUser, resolveUserProfile } from "./authService.js";
 
 const CHAT_READ_KEY = "lantaw-chat-read";
 export const FRIENDS_BADGE_EVENT = "lantaw:friends-badge";
@@ -431,8 +431,12 @@ export async function sendMessage(friendshipId, body) {
     .then(async ({ dispatchRemotePush, otherUserIdInFriendship }) => {
       const peerId = await otherUserIdInFriendship(friendshipId, user.id);
       if (!peerId) return;
+      const profile = await resolveUserProfile(user).catch(() => null);
       const name =
-        user.user_metadata?.display_name || user.email || "Friend";
+        profile?.name ||
+        user.user_metadata?.display_name ||
+        user.email ||
+        "Friend";
       let preview = text;
       if (/^\[reply\]/i.test(text)) {
         const nl = text.indexOf("\n");
@@ -449,6 +453,8 @@ export async function sendMessage(friendshipId, body) {
         url: `#/friends?chat=${encodeURIComponent(friendshipId)}`,
         tag: `chat-${friendshipId}`,
         data: { chatId: friendshipId },
+        icon: profile?.avatar || undefined,
+        requireInteraction: true,
       });
     })
     .catch(() => {});

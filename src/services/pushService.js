@@ -103,6 +103,7 @@ export async function dispatchRemotePush({
   actions,
   data,
   requireInteraction,
+  icon,
 }) {
   if (!targetUserId) return;
   try {
@@ -118,6 +119,7 @@ export async function dispatchRemotePush({
         actions,
         data,
         requireInteraction,
+        icon,
       },
     });
     if (error) {

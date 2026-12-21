@@ -11,7 +11,16 @@ import {
   notificationPermission,
 } from "../services/notifyService.js";
 import { notificationsSupported } from "../lib/appNotify.js";
-import { showNotice } from "../lib/appModal.js";
+import { showConfirm, showNotice } from "../lib/appModal.js";
+import {
+  CHAT_HEADS_PREF_EVENT,
+  chatHeadsEnabled,
+  chatHeadsGranted,
+  chatHeadsStatusLabel,
+  grantChatHeads,
+  markChatHeadsAsked,
+  setChatHeadsEnabled,
+} from "../lib/chatHeadPrefs.js";
 import {
   STREAM_PROVIDERS,
   getStreamProvider,
@@ -26,6 +35,7 @@ const ICONS = {
   pen: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 5.5 18 11M4 20l1.2-5.3L16.4 3.5a2 2 0 0 1 2.8 0l1.3 1.3a2 2 0 0 1 0 2.8L9.3 18.8 4 20Z"/></svg>`,
   privacy: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3.5 5.5 6.2v5.1c0 4.2 2.7 7.2 6.5 8.7 3.8-1.5 6.5-4.5 6.5-8.7V6.2L12 3.5Z"/><path d="M9.2 12.1 11 13.9l3.8-3.8"/></svg>`,
   bell: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3.8a4.4 4.4 0 0 0-4.4 4.4v2.1c0 .9-.3 1.7-.9 2.4L5.4 14.4c-.5.6-.1 1.6.7 1.6h11.8c.8 0 1.2-1 .7-1.6l-1.3-1.7c-.6-.7-.9-1.5-.9-2.4V8.2A4.4 4.4 0 0 0 12 3.8Z"/><path d="M10 17.2a2.2 2.2 0 0 0 4 0"/></svg>`,
+  heads: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/><circle cx="12" cy="10" r="2.4"/><path d="M7.6 17.2c.8-2 2.4-3 4.4-3s3.6 1 4.4 3"/></svg>`,
   stream: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3V9z"/></svg>`,
 };
 
@@ -144,6 +154,12 @@ export async function MeView(root) {
           </button>`
               : ""
           }
+          <button type="button" class="me-dest" id="me-settings-heads">
+            <span class="me-dest__icon">${ICONS.heads}</span>
+            <span class="me-dest__label">Chat heads</span>
+            <span class="me-dest__meta" id="me-heads-status">${chatHeadsStatusLabel()}</span>
+            <span class="me-dest__chev" aria-hidden="true">›</span>
+          </button>
           <a class="me-dest" href="${linkTo("/privacy")}">
             <span class="me-dest__icon">${ICONS.privacy}</span>
             <span class="me-dest__label">Privacy</span>
@@ -276,6 +292,41 @@ export async function MeView(root) {
       syncProviderUi();
     });
   });
+  const syncHeadsStatus = () => {
+    const statusEl = root.querySelector("#me-heads-status");
+    if (statusEl) statusEl.textContent = chatHeadsStatusLabel();
+  };
+  window.addEventListener(CHAT_HEADS_PREF_EVENT, syncHeadsStatus);
+  root.querySelector("#me-settings-heads")?.addEventListener("click", async () => {
+    if (chatHeadsEnabled()) {
+      setChatHeadsEnabled(false);
+      syncHeadsStatus();
+      return;
+    }
+    if (chatHeadsGranted()) {
+      setChatHeadsEnabled(true);
+      syncHeadsStatus();
+      return;
+    }
+    const allow = await showConfirm({
+      title: "Allow chat heads?",
+      message:
+        "Chat heads show floating photos of recent and unread chats over LANTAW. If LANTAW is closed, the same friend photo appears as a chat alert. Allow notifications too so those alerts can show. You can turn chat heads off anytime in Settings.",
+      confirmLabel: "Allow",
+      cancelLabel: "Not now",
+    });
+    markChatHeadsAsked();
+    if (allow) {
+      grantChatHeads();
+      const perm = await enableNotifications().catch(() => "denied");
+      const notifyStatus = root.querySelector("#me-notify-status");
+      if (notifyStatus) {
+        notifyStatus.textContent =
+          perm === "granted" ? "On" : perm === "denied" ? "Blocked" : "Off";
+      }
+    }
+    syncHeadsStatus();
+  });
   root.querySelector("#me-settings-notify")?.addEventListener("click", async () => {
     const statusEl = root.querySelector("#me-notify-status");
     const perm = await enableNotifications();
@@ -364,7 +415,11 @@ export async function MeView(root) {
   }
 
   return {
+    resume() {
+      syncHeadsStatus();
+    },
     unmount() {
+      window.removeEventListener(CHAT_HEADS_PREF_EVENT, syncHeadsStatus);
       closeProviderModal();
       closeSignOutModal();
       providerModal?.remove();

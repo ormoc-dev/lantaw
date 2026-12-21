@@ -48,6 +48,7 @@ export function appIsForeground() {
  *   data?: Record<string, unknown>,
  *   requireInteraction?: boolean,
  *   force?: boolean,
+ *   iconUrl?: string | null,
  * }} opts
  */
 export async function showAppNotification(opts = {}) {
@@ -63,7 +64,8 @@ export async function showAppNotification(opts = {}) {
     return false;
   }
 
-  const icon = assetUrl("/public/icons/LOGO.png");
+  const fallbackIcon = assetUrl("/public/icons/LOGO.png");
+  const icon = safeNotifyIcon(opts.iconUrl) || fallbackIcon;
   const data = {
     url: opts.url || "#/friends",
     kind: opts.kind || "generic",
@@ -73,7 +75,7 @@ export async function showAppNotification(opts = {}) {
   const payload = {
     body: String(opts.body || "").slice(0, 180),
     icon,
-    badge: icon,
+    badge: fallbackIcon,
     tag: opts.tag || undefined,
     renotify: Boolean(opts.tag),
     data,
@@ -118,4 +120,16 @@ export function wasNotifyAsked() {
   } catch {
     return false;
   }
+}
+
+function safeNotifyIcon(url) {
+  const raw = String(url || "").trim();
+  if (!raw) return "";
+  try {
+    const parsed = new URL(raw, window.location.origin);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") return parsed.href;
+  } catch {
+    /* ignore */
+  }
+  return "";
 }

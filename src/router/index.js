@@ -69,8 +69,6 @@ function onHashLinkClick(event) {
   const href = anchor.getAttribute("href") || "";
   if (!href.startsWith("#")) return;
   event.preventDefault();
-  const nextPath = (href.slice(1) || "/").split("?")[0] || "/";
-  if (nextPath === currentPath()) return;
   if (location.hash !== href) location.hash = href;
 }
 
@@ -276,6 +274,16 @@ async function show(viewFn, params = {}, token, pathname) {
     }
     activePath = null;
     outlet.innerHTML = "";
+  }
+
+  // Same tab, query-only change (Friends chat open/close): keep the live view.
+  if (activePath && activePath === pathname && current && TAB_PATHS.has(pathname)) {
+    try {
+      current.resume?.();
+    } catch {
+      /* ignore */
+    }
+    return;
   }
 
   if (activePath && activePath !== pathname) {

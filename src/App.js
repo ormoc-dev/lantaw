@@ -1,5 +1,6 @@
-import { createRouter } from "./router/index.js?v=191";
+import { createRouter } from "./router/index.js?v=192";
 import { createBottomNav } from "./components/BottomNav.js?v=191";
+import { createChatHeads } from "./components/ChatHeads.js?v=9";
 import { HomeView } from "./views/HomeView.js?v=190";
 import { MovieView, TvView } from "./views/MovieView.js?v=185";
 import { LoginView } from "./views/LoginView.js";
@@ -9,9 +10,9 @@ import { WatchlistView } from "./views/WatchlistView.js";
 import { ShortsView } from "./views/ShortsView.js";
 import { CommunityView } from "./views/CommunityView.js?v=205";
 import { DiscoverView } from "./views/DiscoverView.js";
-import { MeView } from "./views/MeView.js?v=182";
+import { MeView } from "./views/MeView.js?v=187";
 import { EditProfileView } from "./views/EditProfileView.js?v=176";
-import { FriendsView } from "./views/FriendsView.js?v=185";
+import { FriendsView } from "./views/FriendsView.js?v=189";
 import { WatchPartyView } from "./views/WatchPartyView.js?v=158";
 import { RecentView } from "./views/RecentView.js";
 import { RecommendView } from "./views/categories/RecommendView.js?v=190";
@@ -33,7 +34,8 @@ export function createApp(root) {
   root.appendChild(shell);
 
   const bottomNav = createBottomNav();
-  shell.append(bottomNav.el);
+  const chatHeads = createChatHeads();
+  shell.append(bottomNav.el, chatHeads.el, chatHeads.dismissEl);
 
   const router = createRouter(shell.querySelector("#view"));
   router.add("/", HomeView);

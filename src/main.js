@@ -1,4 +1,4 @@
-import { createApp } from "./App.js?v=190";
+import { createApp } from "./App.js?v=205";
 import { onAuthChange, recoverSession } from "./services/authService.js";
 import { hydrateCatalogCache } from "./services/movieService.js";
 import {

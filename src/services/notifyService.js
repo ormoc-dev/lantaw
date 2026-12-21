@@ -232,7 +232,9 @@ export async function notifyChatMessage({ friendshipId, senderId, body, messageI
       body: preview,
       tag: `chat-${friendshipId}`,
       url: chatUrl,
+      iconUrl: avatar,
       data: { chatId: friendshipId },
+      requireInteraction: true,
       force: true,
     });
   }

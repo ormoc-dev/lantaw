@@ -1,5 +1,5 @@
 /* __BUILD_ID__ replaced at deploy by scripts/stamp-build.mjs */
-const CACHE = "movie-v146";
+const CACHE = "movie-v149";
 const BUILD_ID = "__BUILD_ID__";
 
 function basePath() {
@@ -83,7 +83,8 @@ self.addEventListener("push", (event) => {
 
   const title = String(payload.title || "LANTAW");
   const base = basePath();
-  const icon = `${base}/public/icons/LOGO.png`;
+  const fallbackIcon = `${base}/public/icons/LOGO.png`;
+  const icon = safePushIcon(payload.icon) || fallbackIcon;
   const data = {
     url: payload.url || "#/friends",
     kind: payload.kind || "generic",
@@ -94,12 +95,14 @@ self.addEventListener("push", (event) => {
     self.registration.showNotification(title, {
       body: String(payload.body || "").slice(0, 180),
       icon,
-      badge: icon,
+      badge: fallbackIcon,
       tag: payload.tag || data.kind || "lantaw",
       renotify: true,
       data,
       requireInteraction: Boolean(
-        payload.requireInteraction || (payload.actions && payload.actions.length)
+        payload.requireInteraction ||
+          data.kind === "chat" ||
+          (payload.actions && payload.actions.length)
       ),
       actions: Array.isArray(payload.actions) ? payload.actions.slice(0, 2) : [],
       vibrate: data.kind === "call" ? [200, 100, 200, 100, 200] : [120],
@@ -165,6 +168,18 @@ self.addEventListener("notificationclick", (event) => {
     })()
   );
 });
+
+function safePushIcon(url) {
+  const raw = String(url || "").trim();
+  if (!raw) return "";
+  try {
+    const parsed = new URL(raw, self.location.origin);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") return parsed.href;
+  } catch {
+    /* ignore */
+  }
+  return "";
+}
 
 self.addEventListener("fetch", (event) => {
   const { request } = event;
