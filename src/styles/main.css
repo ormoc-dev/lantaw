@@ -374,8 +374,12 @@ body.has-mobile-nav #view.view--friends-chat:has(.friends-page) {
   padding-top: 0 !important;
   padding-left: 0;
   padding-right: 0;
-  /* Must clear the bottom nav or the compose bar is covered/clipped */
-  padding-bottom: var(--bottom-nav-clearance) !important;
+  padding-bottom: 0 !important;
+}
+
+/* Open thread: the chat uses the full screen, including the space the nav had */
+body.is-friends-chat .bottom-nav {
+  display: none !important;
 }
 
 body.is-friends-chat {
@@ -674,11 +678,10 @@ body.is-friends-chat-kb .friends-page--chat .fp-chat__gifs:not([hidden]) {
 
 /* Phones: single-column thread; compose pinned above the bottom nav */
 @media (max-width: 767px) {
-  /* Size the chat viewport ABOVE the nav — padding alone still let flex kids overflow under it */
   body.has-mobile-nav #view.view--friends-chat,
   body.has-mobile-nav #view.view--friends-chat:has(.friends-page) {
-    height: calc(100dvh - var(--bottom-nav-clearance)) !important;
-    max-height: calc(100dvh - var(--bottom-nav-clearance)) !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
     padding-bottom: 0 !important;
   }
 
@@ -740,7 +743,8 @@ body.is-friends-chat-kb .friends-page--chat .fp-chat__gifs:not([hidden]) {
     position: fixed !important;
     left: 0 !important;
     right: 0 !important;
-    bottom: var(--bottom-nav-clearance) !important;
+    bottom: 0 !important;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
     width: 100% !important;
     max-width: none !important;
     margin: 0 !important;
@@ -4208,7 +4212,7 @@ a.fp-convo__watching {
 
   body.has-mobile-nav #view.view--friends-chat {
     padding-top: 0 !important;
-    padding-left: calc(var(--side-nav-width) + 0.85rem) !important;
+    padding-left: 0.85rem !important;
     padding-right: 0;
     padding-bottom: 0.75rem !important;
   }
