@@ -14,14 +14,8 @@ import {
   TvNetworksRail,
 } from "../components/BrandRails.js?v=188";
 import { FeaturedHero } from "../components/FeaturedHero.js";
-import { FriendsActivityFeed } from "../components/FriendsActivityFeed.js";
 import { loadingHtml } from "../components/Loading.js";
 import { linkTo } from "../router/index.js";
-import {
-  listFriendActivityFeed,
-  peekFriendActivityFeed,
-  subscribeFriendActivityFeed,
-} from "../services/friendActivityFeedService.js";
 
 /**
  * Separate page for one category (Recommend, Filipino, Movies, TV Show, Anime).
@@ -77,51 +71,6 @@ export async function CategoryView(root, { categoryId } = {}) {
   root.innerHTML = "";
   root.appendChild(page);
 
-  let feedItems = null;
-  let feedToken = 0;
-  let unsubFeed = null;
-  const showFriendsFeed = category.id === "recommend";
-
-  const mountFriendsFeed = () => {
-    if (!showFriendsFeed) return;
-    body.querySelector("#friends-activity")?.remove();
-    if (!feedItems?.length) return;
-    const feed = FriendsActivityFeed({ items: feedItems });
-    if (!feed) return;
-    const hero = body.querySelector(".home-hero");
-    if (hero) {
-      hero.insertAdjacentElement("afterend", feed);
-      return;
-    }
-    const firstRow = body.querySelector(".category-row, .media-grid, .brand-rail");
-    if (firstRow) {
-      firstRow.insertAdjacentElement("beforebegin", feed);
-      return;
-    }
-    body.appendChild(feed);
-  };
-
-  const refreshFriendsFeed = async ({ useCache = false } = {}) => {
-    if (!showFriendsFeed) return;
-    const token = ++feedToken;
-    if (useCache) {
-      const cached = await peekFriendActivityFeed();
-      if (token !== feedToken) return;
-      if (cached?.length) {
-        feedItems = cached;
-        mountFriendsFeed();
-      }
-    }
-    try {
-      const next = await listFriendActivityFeed({ limit: 20 });
-      if (token !== feedToken) return;
-      feedItems = next;
-      mountFriendsFeed();
-    } catch {
-      if (!feedItems) feedItems = [];
-    }
-  };
-
   const paintCatalog = (data) => {
     const results = data?.results || [];
     const sections = data?.sections || [];
@@ -146,7 +95,6 @@ export async function CategoryView(root, { categoryId } = {}) {
       `;
       body.appendChild(head);
     }
-    mountFriendsFeed();
 
     if (sections.length) {
       for (const section of sections) {
@@ -181,25 +129,11 @@ export async function CategoryView(root, { categoryId } = {}) {
     }
   };
 
-  const loadFriendsFeed = async () => {
-    if (!showFriendsFeed) return;
-
-    // Global feed — signed-in or guest (comments always; views/watching after RLS update)
-    await refreshFriendsFeed({ useCache: true });
-
-    unsubFeed?.();
-    unsubFeed = subscribeFriendActivityFeed(() => {
-      refreshFriendsFeed({ useCache: false });
-    });
-  };
-
   // Show last visit instantly on weak networks, then refresh in background.
   const cached = peekCategoryItems(category.id);
   if (cached?.results?.length || cached?.sections?.length) {
     paintCatalog(cached);
   }
-
-  const feedP = loadFriendsFeed();
 
   try {
     const data = await getCategoryItems(category.id);
@@ -210,13 +144,8 @@ export async function CategoryView(root, { categoryId } = {}) {
     }
   }
 
-  await feedP.catch(() => {});
-
   return {
     unmount: () => {
-      feedToken += 1;
-      unsubFeed?.();
-      unsubFeed = null;
       body.querySelector(".home-hero")?._unmountFeatured?.();
       top.unmount();
     },

@@ -1,4 +1,4 @@
-import { CategoryView } from "./CategoryView.js?v=188";
+import { CategoryView } from "./CategoryView.js?v=189";
 
 /**
  * Home opens the Recommend experience (brand rails + curated rows).
