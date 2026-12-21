@@ -192,21 +192,28 @@ export async function MeView(root) {
         </div>
       </div>
 
-      <div class="me-modal" id="signout-modal" hidden>
+      <div class="me-modal me-modal--signout" id="signout-modal" hidden>
         <div class="me-modal__backdrop" data-close-signout></div>
         <div
-          class="me-modal__dialog"
+          class="me-modal__dialog me-signout-dialog"
           role="dialog"
           aria-modal="true"
           aria-labelledby="signout-modal-title"
         >
+          <div class="me-signout-dialog__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10 5.5H7.2A1.7 1.7 0 0 0 5.5 7.2v9.6A1.7 1.7 0 0 0 7.2 18.5H10"/>
+              <path d="M13.2 12H20"/>
+              <path d="m16.8 8.6 3.4 3.4-3.4 3.4"/>
+            </svg>
+          </div>
           <h2 id="signout-modal-title">Sign out?</h2>
           <p class="me-modal__lead">
-            You’ll need to sign in again to use your watchlist and friends.
+            You’ll need to sign in again to use your watchlist, friends, and community.
           </p>
           <div class="me-modal__actions">
             <button type="button" class="me-modal__btn" data-close-signout>Cancel</button>
-            <button type="button" class="me-modal__btn me-modal__btn--accent" id="signout-confirm">
+            <button type="button" class="me-modal__btn me-modal__btn--danger" id="signout-confirm">
               Sign out
             </button>
           </div>
@@ -215,15 +222,26 @@ export async function MeView(root) {
     </div>
   `;
 
+  document
+    .querySelectorAll("body > #provider-modal, body > #signout-modal")
+    .forEach((el) => el.remove());
+
   const providerModal = root.querySelector("#provider-modal");
   const signOutModal = root.querySelector("#signout-modal");
   const providerStatus = root.querySelector("#me-provider-status");
+  if (providerModal) document.body.appendChild(providerModal);
+  if (signOutModal) document.body.appendChild(signOutModal);
 
   const anyMeModalOpen = () =>
     Boolean(
       (providerModal && !providerModal.hidden) ||
         (signOutModal && !signOutModal.hidden)
     );
+
+  const setMeModalOpen = (open) => {
+    document.documentElement.classList.toggle("me-modal-open", open);
+    document.body.classList.toggle("me-modal-open", open);
+  };
 
   const syncProviderUi = () => {
     const meta = providerMeta();
@@ -239,12 +257,12 @@ export async function MeView(root) {
     activeProvider = getStreamProvider();
     syncProviderUi();
     providerModal.hidden = false;
-    document.body.classList.add("me-modal-open");
+    setMeModalOpen(true);
   };
 
   const closeProviderModal = () => {
     providerModal.hidden = true;
-    if (!anyMeModalOpen()) document.body.classList.remove("me-modal-open");
+    if (!anyMeModalOpen()) setMeModalOpen(false);
   };
 
   root.querySelector("#me-settings-provider")?.addEventListener("click", openProviderModal);
@@ -280,19 +298,19 @@ export async function MeView(root) {
   });
   const openSignOutModal = () => {
     signOutModal.hidden = false;
-    document.body.classList.add("me-modal-open");
+    setMeModalOpen(true);
   };
   const closeSignOutModal = () => {
     signOutModal.hidden = true;
-    if (!anyMeModalOpen()) document.body.classList.remove("me-modal-open");
+    if (!anyMeModalOpen()) setMeModalOpen(false);
   };
 
   root.querySelector("#sign-out")?.addEventListener("click", openSignOutModal);
   signOutModal.querySelectorAll("[data-close-signout]").forEach((el) => {
     el.addEventListener("click", closeSignOutModal);
   });
-  root.querySelector("#signout-confirm")?.addEventListener("click", async () => {
-    const btn = root.querySelector("#signout-confirm");
+  signOutModal.querySelector("#signout-confirm")?.addEventListener("click", async () => {
+    const btn = signOutModal.querySelector("#signout-confirm");
     if (btn) {
       btn.disabled = true;
       btn.textContent = "Signing out…";
@@ -344,7 +362,15 @@ export async function MeView(root) {
     saved.innerHTML = `<p class="muted">${escapeHtml(err.message)}</p>`;
   }
 
-  return { unmount() {} };
+  return {
+    unmount() {
+      closeProviderModal();
+      closeSignOutModal();
+      providerModal?.remove();
+      signOutModal?.remove();
+      setMeModalOpen(false);
+    },
+  };
 }
 
 function escapeHtml(str = "") {

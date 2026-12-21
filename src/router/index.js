@@ -15,7 +15,7 @@ let activePath = null;
 let sessionKnown = false;
 let sessionCache = null;
 
-const TAB_PATHS = new Set(["/", "/shorts", "/rankings", "/friends", "/me"]);
+const TAB_PATHS = new Set(["/", "/shorts", "/community", "/friends", "/me"]);
 const keptTabs = new Map();
 const keepHost = document.createElement("div");
 keepHost.hidden = true;

@@ -1,5 +1,5 @@
-import { createRouter } from "./router/index.js";
-import { createBottomNav } from "./components/BottomNav.js";
+import { createRouter } from "./router/index.js?v=190";
+import { createBottomNav } from "./components/BottomNav.js?v=190";
 import { HomeView } from "./views/HomeView.js?v=189";
 import { MovieView, TvView } from "./views/MovieView.js?v=183";
 import { LoginView } from "./views/LoginView.js";
@@ -7,9 +7,9 @@ import { PrivacyView } from "./views/PrivacyView.js?v=141";
 import { ResetPasswordView } from "./views/ResetPasswordView.js";
 import { WatchlistView } from "./views/WatchlistView.js";
 import { ShortsView } from "./views/ShortsView.js";
-import { RankingsView } from "./views/RankingsView.js";
+import { CommunityView } from "./views/CommunityView.js?v=202";
 import { DiscoverView } from "./views/DiscoverView.js";
-import { MeView } from "./views/MeView.js?v=176";
+import { MeView } from "./views/MeView.js?v=178";
 import { EditProfileView } from "./views/EditProfileView.js?v=176";
 import { FriendsView } from "./views/FriendsView.js?v=184";
 import { WatchPartyView } from "./views/WatchPartyView.js?v=156";
@@ -50,7 +50,11 @@ export function createApp(root) {
   router.add("/anime", AnimeView);
   router.add("/kdrama", KdramaView);
   router.add("/shorts", ShortsView);
-  router.add("/rankings", RankingsView);
+  router.add("/community", CommunityView);
+  router.add("/rankings", () => {
+    location.hash = "#/community";
+    return { unmount() {} };
+  });
   router.add("/discover", DiscoverView);
   router.add("/me", MeView);
   router.add("/me/edit", EditProfileView);

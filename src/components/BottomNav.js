@@ -33,13 +33,13 @@ const ITEMS = [
       </svg>`,
   },
   {
-    path: "/rankings",
-    label: "Rankings",
-    match: (p) => p.startsWith("/rankings"),
+    path: "/community",
+    label: "Community",
+    match: (p) => p.startsWith("/community") || p.startsWith("/rankings"),
     icon: `
       <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M7 20V11h3v9H7Zm7 0V7h3v13h-3Zm-10 0v-5h3v5H4Z" fill="currentColor"/>
-        <path d="M4 4h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M5 6.2h14a1.8 1.8 0 0 1 1.8 1.8v6.2A1.8 1.8 0 0 1 19 16H10.2L6 19.2V16H5A1.8 1.8 0 0 1 3.2 14.2V8A1.8 1.8 0 0 1 5 6.2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M8 10.2h8M8 13h5.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
       </svg>`,
   },
   {

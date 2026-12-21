@@ -66,6 +66,9 @@ Run these in Supabase → SQL Editor:
 - `supabase/migrations/202603260008_watch_party_delete.sql` (remove invites from the list)
 - `supabase/migrations/202603260009_profile_avatars.sql` (Me page profile photo uploads)
 - `supabase/migrations/202603260011_friend_message_edit_react.sql` (chat edit + emoji reactions)
+- `supabase/migrations/202603300013_community_posts.sql` (Community posts, bug reports, photos, replies)
+- `supabase/migrations/202603300014_community_reactions_edit.sql` (Community reactions and edit)
+- `supabase/migrations/202603300015_community_comment_threads.sql` (Reply to comments and react to comments)
 
 Or enable Realtime in **Database → Publications → supabase_realtime** for:
 `friendships`, `friend_messages`, `watch_parties`, `watch_party_messages`.
