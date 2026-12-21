@@ -26,10 +26,11 @@ import {
   buildStreamUrl,
   getStreamProvider,
   getStreamProviderMeta,
+  iframeSandboxValue,
   getTvDefaults,
   renderStreamPlayer,
   setStreamProvider,
-} from "../lib/streamEmbed.js";
+} from "../lib/streamEmbed.js?v=209";
 import { loadingHtml } from "../components/Loading.js";
 import {
   clearWatchingNow,
@@ -463,11 +464,9 @@ async function renderMediaDetail(root, params, mediaType) {
       if (iframe) {
         iframe.removeAttribute("data-src");
         const nextMeta = getStreamProviderMeta(next);
-        if (nextMeta.allowSandbox) {
-          iframe.setAttribute(
-            "sandbox",
-            "allow-scripts allow-same-origin allow-forms allow-presentation allow-pointer-lock"
-          );
+        const nextSandbox = iframeSandboxValue(next);
+        if (nextSandbox) {
+          iframe.setAttribute("sandbox", nextSandbox);
         } else {
           iframe.removeAttribute("sandbox");
         }

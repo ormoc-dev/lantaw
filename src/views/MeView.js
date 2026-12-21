@@ -17,7 +17,7 @@ import {
   getStreamProvider,
   getStreamProviderMeta,
   setStreamProvider,
-} from "../lib/streamEmbed.js";
+} from "../lib/streamEmbed.js?v=209";
 
 const ICONS = {
   watchlist: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H17a2 2 0 0 1 2 2v13.2l-6.2-3.4a2 2 0 0 0-1.9 0L5 19.2V5.5z"/></svg>`,
@@ -30,6 +30,7 @@ const ICONS = {
 };
 
 export async function MeView(root) {
+  root.innerHTML = loadingHtml({ className: "home-loading" });
   const session = await getSession();
   const user = session?.user;
 

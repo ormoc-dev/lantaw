@@ -13078,6 +13078,27 @@ code {
   gap: 0.45rem;
 }
 
+.community-edit-form__tools,
+.community-edit-form__photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.community-edit-form__photo {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.community-edit-form__photo img {
+  width: 100%;
+  max-height: 220px;
+  object-fit: cover;
+  border-radius: 12px;
+  background: #000;
+}
+
 .community-edit-form textarea {
   width: 100%;
   min-width: 0;

@@ -21,7 +21,7 @@ import {
   providerSupportsRemoteSync,
   seekCineSrcPlayer,
   streamContentKey,
-} from "../lib/streamEmbed.js";
+} from "../lib/streamEmbed.js?v=209";
 import { loadingHtml } from "../components/Loading.js";
 import { showConfirm, showNotice } from "../lib/appModal.js";
 import {

@@ -11,7 +11,7 @@ import {
   subscribeCommunity,
   updateCommunityPost,
   updateCommunityReply,
-} from "../services/communityService.js?v=200";
+} from "../services/communityService.js?v=201";
 import { loadingHtml } from "../components/Loading.js";
 import { showConfirm } from "../lib/appModal.js";
 import { closePhotoEditor, openPhotoEditor } from "../lib/photoEditor.js";
@@ -128,10 +128,12 @@ export async function CommunityView(root) {
   const COMMENT_PAGE = 3;
   let editPostId = null;
   let editReplyId = null;
+  let editDraft = null;
   let reactHoldTimer = null;
   let reactHoldOpened = false;
   let busy = false;
   let loadToken = 0;
+  let feedPaintKey = "";
   let unsub = null;
   let gone = false;
   let firstName = "";
@@ -175,6 +177,33 @@ export async function CommunityView(root) {
     previewImg.src = previewUrl;
     preview.hidden = false;
     paintComposeKind();
+  };
+
+  const clearEditDraft = () => {
+    if (editDraft?.previewUrl) URL.revokeObjectURL(editDraft.previewUrl);
+    editDraft = null;
+  };
+
+  const beginEditPost = (postId) => {
+    const post = posts.find((item) => item.id === postId);
+    clearEditDraft();
+    editPostId = postId;
+    editReplyId = null;
+    editDraft = {
+      kind: post?.kind === "bug" ? "bug" : "post",
+      body: post?.body || "",
+      file: null,
+      previewUrl: "",
+      removeImage: false,
+    };
+  };
+
+  const fileFromUrl = async (url) => {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("Could not open that photo");
+    const blob = await res.blob();
+    const type = blob.type && blob.type.startsWith("image/") ? blob.type : "image/jpeg";
+    return new File([blob], "photo.jpg", { type });
   };
 
   const editPhoto = async (source) => {
@@ -390,6 +419,14 @@ export async function CommunityView(root) {
       (item) => Number(post.reactions?.[item.id]) > 0
     ).slice(0, 3);
     const editing = editPostId === post.id;
+    const draft = editing ? editDraft : null;
+    const editKind = (draft ? draft.kind : post.kind) === "bug" ? "bug" : "post";
+    const editBody = draft ? draft.body : post.body || "";
+    const editImage = draft?.file
+      ? draft.previewUrl
+      : draft?.removeImage
+        ? ""
+        : post.image_url || "";
     const commenting = replyTarget?.postId === post.id && !replyTarget?.parentId;
     const commentsOpen = openThreads.has(post.id);
     const visibleLimit = Math.max(COMMENT_PAGE, threadLimits.get(post.id) || 0);
@@ -415,7 +452,28 @@ export async function CommunityView(root) {
         ${
           editing
             ? `<form class="community-edit-form" data-edit-post-form="${escapeHtml(post.id)}">
-                <textarea rows="3" maxlength="2000">${escapeHtml(post.body || "")}</textarea>
+                <div class="community-edit-form__tools" role="group" aria-label="Post type">
+                  <button type="button" class="community-chip${
+                    editKind === "post" ? " is-active" : ""
+                  }" data-edit-kind="post">Post</button>
+                  <button type="button" class="community-chip${
+                    editKind === "bug" ? " is-active" : ""
+                  }" data-edit-kind="bug">Bug</button>
+                </div>
+                <textarea rows="3" maxlength="2000">${escapeHtml(editBody)}</textarea>
+                ${
+                  editImage
+                    ? `<div class="community-edit-form__photo">
+                        <img src="${escapeHtml(editImage)}" alt="" />
+                        <div class="community-edit-form__photo-actions">
+                          <button type="button" class="community-text-btn" data-edit-photo-change>Change photo</button>
+                          <button type="button" class="community-text-btn" data-edit-photo-edit>Edit photo</button>
+                          <button type="button" class="community-text-btn" data-edit-photo-remove>Remove photo</button>
+                        </div>
+                      </div>`
+                    : `<button type="button" class="community-text-btn" data-edit-photo-change>Add photo</button>`
+                }
+                <input data-edit-photo-file type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden />
                 <div class="community-reply-form__actions">
                   <button type="button" class="community-text-btn" data-edit-cancel>Cancel</button>
                   <button type="submit" class="community-text-btn is-strong">Save</button>
@@ -426,7 +484,7 @@ export async function CommunityView(root) {
               : ""
         }
         ${
-          post.image_url
+          !editing && post.image_url
             ? `<button type="button" class="community-card__photo" data-open-photo="${escapeHtml(
                 post.image_url
               )}">
@@ -516,6 +574,21 @@ export async function CommunityView(root) {
   };
 
   const paintFeed = () => {
+    const nextKey = JSON.stringify({
+      filter,
+      posts,
+      replyTarget,
+      menuId,
+      reactPickerId,
+      editPostId,
+      editReplyId,
+      editDraft,
+      open: [...openThreads],
+      limits: [...threadLimits],
+      replies: [...openReplyThreads],
+    });
+    if (nextKey === feedPaintKey && feed.childElementCount) return;
+    feedPaintKey = nextKey;
     if (!posts.length) {
       feed.innerHTML = `<p class="muted community-empty">${
         filter === "bug"
@@ -542,7 +615,10 @@ export async function CommunityView(root) {
 
   const loadPosts = async ({ quiet = false } = {}) => {
     const token = ++loadToken;
-    if (!quiet) feed.innerHTML = loadingHtml();
+    if (!quiet) {
+      feedPaintKey = "";
+      feed.innerHTML = loadingHtml();
+    }
     try {
       const next = await listCommunityPosts({ kind: filter, limit: 40 });
       if (gone || token !== loadToken) return;
@@ -832,9 +908,61 @@ export async function CommunityView(root) {
 
     const editPost = e.target.closest("[data-edit-post]");
     if (editPost) {
-      editPostId = editPost.dataset.editPost;
-      editReplyId = null;
+      beginEditPost(editPost.dataset.editPost);
       menuId = null;
+      paintFeed();
+      return;
+    }
+
+    const editKindBtn = e.target.closest("[data-edit-kind]");
+    if (editKindBtn && editDraft) {
+      const area = feed.querySelector("[data-edit-post-form] textarea");
+      if (area) editDraft.body = area.value;
+      editDraft.kind = editKindBtn.dataset.editKind === "bug" ? "bug" : "post";
+      paintFeed();
+      return;
+    }
+
+    const editPhotoChange = e.target.closest("[data-edit-photo-change]");
+    if (editPhotoChange) {
+      const area = feed.querySelector("[data-edit-post-form] textarea");
+      if (area && editDraft) editDraft.body = area.value;
+      feed.querySelector("[data-edit-photo-file]")?.click();
+      return;
+    }
+
+    const editPhotoEdit = e.target.closest("[data-edit-photo-edit]");
+    if (editPhotoEdit && editDraft) {
+      const area = feed.querySelector("[data-edit-post-form] textarea");
+      if (area) editDraft.body = area.value;
+      try {
+        const post = posts.find((item) => item.id === editPostId);
+        const source =
+          editDraft.file ||
+          (post?.image_url && !editDraft.removeImage
+            ? await fileFromUrl(post.image_url)
+            : null);
+        const edited = await editPhoto(source);
+        if (!edited) return;
+        if (editDraft.previewUrl) URL.revokeObjectURL(editDraft.previewUrl);
+        editDraft.file = edited;
+        editDraft.previewUrl = URL.createObjectURL(edited);
+        editDraft.removeImage = false;
+        paintFeed();
+      } catch (err) {
+        setError(err.message || "Could not edit that photo");
+      }
+      return;
+    }
+
+    const editPhotoRemove = e.target.closest("[data-edit-photo-remove]");
+    if (editPhotoRemove && editDraft) {
+      const area = feed.querySelector("[data-edit-post-form] textarea");
+      if (area) editDraft.body = area.value;
+      if (editDraft.previewUrl) URL.revokeObjectURL(editDraft.previewUrl);
+      editDraft.file = null;
+      editDraft.previewUrl = "";
+      editDraft.removeImage = true;
       paintFeed();
       return;
     }
@@ -843,6 +971,7 @@ export async function CommunityView(root) {
     if (editReply) {
       editReplyId = editReply.dataset.editReply;
       editPostId = null;
+      clearEditDraft();
       menuId = null;
       paintFeed();
       return;
@@ -851,6 +980,7 @@ export async function CommunityView(root) {
     if (e.target.closest("[data-edit-cancel]")) {
       editPostId = null;
       editReplyId = null;
+      clearEditDraft();
       paintFeed();
       return;
     }
@@ -904,14 +1034,50 @@ export async function CommunityView(root) {
     }
   });
 
+  feed.addEventListener("input", (e) => {
+    if (!editDraft || !e.target.closest("[data-edit-post-form]")) return;
+    if (e.target.matches("textarea")) editDraft.body = e.target.value;
+  });
+
+  feed.addEventListener("change", async (e) => {
+    const input = e.target.closest("[data-edit-photo-file]");
+    if (!input || !editDraft) return;
+    const next = input.files?.[0] || null;
+    input.value = "";
+    if (!next) return;
+    try {
+      if (!String(next.type || "").startsWith("image/")) {
+        throw new Error("Choose a JPG, PNG, WebP, or GIF image");
+      }
+      if (next.size > 4 * 1024 * 1024) {
+        throw new Error("Keep photos under 4 MB");
+      }
+      const edited = await editPhoto(next);
+      if (!edited) return;
+      if (editDraft.previewUrl) URL.revokeObjectURL(editDraft.previewUrl);
+      editDraft.file = edited;
+      editDraft.previewUrl = URL.createObjectURL(edited);
+      editDraft.removeImage = false;
+      paintFeed();
+    } catch (err) {
+      setError(err.message || "Could not use that photo");
+    }
+  });
+
   feed.addEventListener("submit", async (e) => {
     const editPostForm = e.target.closest("[data-edit-post-form]");
     if (editPostForm) {
       e.preventDefault();
       const textarea = editPostForm.querySelector("textarea");
       try {
-        await updateCommunityPost(editPostForm.dataset.editPostForm, textarea?.value || "");
+        await updateCommunityPost(editPostForm.dataset.editPostForm, {
+          body: textarea?.value || "",
+          kind: editDraft?.kind,
+          file: editDraft?.file || null,
+          removeImage: Boolean(editDraft?.removeImage && !editDraft?.file),
+        });
         editPostId = null;
+        clearEditDraft();
         await loadPosts({ quiet: true });
       } catch (err) {
         setError(err.message);
@@ -992,19 +1158,20 @@ export async function CommunityView(root) {
   growBody();
   await loadPosts();
   unsub = subscribeCommunity(() => {
-    if (!gone) loadPosts({ quiet: true });
+    if (!gone && !editPostId && !editReplyId) loadPosts({ quiet: true });
   });
 
   return {
     suspend() {},
     resume() {
-      loadPosts({ quiet: true });
+      if (!editPostId && !editReplyId) loadPosts({ quiet: true });
     },
     unmount() {
       gone = true;
       unsub?.();
       unsub = null;
       clearPhoto();
+      clearEditDraft();
       closePhotoEditor();
       window.clearTimeout(reactHoldTimer);
       document.querySelectorAll(".community-lightbox").forEach((el) => el.remove());

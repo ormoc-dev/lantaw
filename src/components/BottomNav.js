@@ -148,13 +148,24 @@ export function createBottomNav() {
     }
   }
 
+  const markActive = (link) => {
+    wrap.querySelectorAll(".bottom-nav__item").forEach((el) => {
+      el.classList.toggle("is-active", el === link);
+    });
+  };
+
+  wrap.addEventListener("pointerdown", (event) => {
+    const link = event.target.closest?.("a.bottom-nav__item");
+    if (!link || event.button !== 0) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    markActive(link);
+  });
+
   wrap.addEventListener("click", (event) => {
     const link = event.target.closest?.("a.bottom-nav__item");
     if (!link || event.button !== 0) return;
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    wrap.querySelectorAll(".bottom-nav__item").forEach((el) => {
-      el.classList.toggle("is-active", el === link);
-    });
+    markActive(link);
   });
 
   sync();

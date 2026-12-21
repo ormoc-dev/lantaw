@@ -107,8 +107,9 @@ function restoreTab(pathname) {
   const saved = keptTabs.get(pathname);
   if (!saved || !outlet) return false;
   outlet.classList.remove("view--shorts", "view--friends-chat");
-  outlet.innerHTML = "";
-  while (saved.box.firstChild) outlet.appendChild(saved.box.firstChild);
+  const frag = document.createDocumentFragment();
+  while (saved.box.firstChild) frag.appendChild(saved.box.firstChild);
+  outlet.replaceChildren(frag);
   saved.box.remove();
   keptTabs.delete(pathname);
   current = saved.handle;
@@ -285,7 +286,6 @@ async function show(viewFn, params = {}, token, pathname) {
         /* ignore */
       }
       current = null;
-      outlet.innerHTML = "";
     }
   } else if (activePath === pathname && current) {
     try {
@@ -294,7 +294,6 @@ async function show(viewFn, params = {}, token, pathname) {
       /* ignore */
     }
     current = null;
-    outlet.innerHTML = "";
     activePath = null;
   }
 
@@ -304,7 +303,6 @@ async function show(viewFn, params = {}, token, pathname) {
 
   outlet.classList.remove("view--shorts", "view--friends-chat");
   document.body.classList.remove("is-shorts", "is-friends-chat", "is-friends-chat-kb");
-  outlet.innerHTML = "";
   const next = await viewFn(outlet, params);
 
   // A newer navigation started while this view was loading — drop the stale result

@@ -75,6 +75,14 @@ import {
 import { wasNotifyAsked } from "../lib/appNotify.js";
 
 export async function FriendsView(root) {
+  const page = document.createElement("div");
+  page.className = "page-pad friends-page friends-page--inbox";
+  root.replaceChildren(page);
+  page.innerHTML = `<div class="fp-panel" id="friends-panel">${loadingHtml({
+    className: "fp-suggest-loading",
+    size: "sm",
+  })}</div>`;
+
   const me = await getUser();
   if (!me) {
     root.innerHTML = `<p class="muted">Sign in to use Friends.</p>`;
@@ -242,11 +250,6 @@ export async function FriendsView(root) {
     }
     if (changed) writeInboxSnapshot();
   };
-
-  const page = document.createElement("div");
-  page.className = "page-pad friends-page";
-  root.innerHTML = "";
-  root.appendChild(page);
 
   const clearChatViewport = () => {
     unsubChatVv?.();
@@ -1733,6 +1736,7 @@ export async function FriendsView(root) {
 
       // —— Messenger inbox (conversation list) ——
       if (!activeChatId) {
+        panel.dataset.openChat = "";
         if (!accepted.length) {
           panel.innerHTML = `
             ${peopleBlockHtml()}
@@ -1791,6 +1795,23 @@ export async function FriendsView(root) {
             </div>`
           : "";
 
+        const inboxShellKey = `${openInvites
+          .map((p) => `${p.id}:${p.status}`)
+          .join(",")}|${pendingShare?.id || ""}|${accepted.length}`;
+        if (
+          panel.querySelector(":scope > .fp-inbox .fp-convo-list") &&
+          panel.dataset.inboxShell === inboxShellKey
+        ) {
+          paintInboxList();
+          paintPeopleRow();
+          refreshChatPreviews().then(() => {
+            if (tab !== "chat" || activeChatId) return;
+            paintInboxList();
+          });
+          return;
+        }
+
+        panel.dataset.inboxShell = inboxShellKey;
         panel.innerHTML = `
           <div class="fp-inbox">
             ${peopleBlockHtml()}
@@ -1870,8 +1891,17 @@ export async function FriendsView(root) {
       }
       activeChatId = current.id;
 
+      if (
+        panel.dataset.openChat === current.id &&
+        panel.querySelector("#chat-messages")
+      ) {
+        syncChatLock();
+        return;
+      }
+
       const peerOnline = isUserOnline(current.other?.id);
       const peerSolo = soloWatchingFor(current.other?.id);
+      panel.dataset.openChat = current.id;
       panel.innerHTML = `
         <div class="fp-chat fp-chat--thread fp-chat--split">
           <aside class="fp-chat__rail" aria-label="Conversations">
@@ -3897,7 +3927,7 @@ export async function FriendsView(root) {
       renderShell();
       await renderPanel();
     }
-  } catch (err) {
+    } catch (err) {
     page.querySelector("#friends-panel").innerHTML = `
       ${emptyState("Couldn’t load Friends", err.message)}
       <p class="muted">Run migrations <code>202603260003_friends_chat_watch.sql</code> and <code>202603260005_friends_realtime.sql</code> in Supabase.</p>
@@ -3911,6 +3941,7 @@ export async function FriendsView(root) {
       },
       resume() {
         syncChatLock();
+        if (tab === "chat" && !activeChatId) paintInboxList();
       },
       unmount() {
         clearTimeout(liveTimer);
@@ -3922,7 +3953,6 @@ export async function FriendsView(root) {
       },
     };
   }
-  await renderPanel();
   syncPresenceUi();
 
   // Realtime + light poll (Watch invites). Poll must not remount People.
@@ -3956,6 +3986,10 @@ export async function FriendsView(root) {
     },
     resume() {
       syncChatLock();
+      if (tab === "chat" && !activeChatId) {
+        paintInboxList();
+        paintPeopleRow();
+      }
     },
     unmount() {
       window.removeEventListener("popstate", onNotePop);

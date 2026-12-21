@@ -4,8 +4,10 @@
  *
  * CineSrc:      https://cinesrc.st/embed/movie/{tmdbId}
  * VidCore:      https://vidcore.org/embed/movie/{tmdbId}
- * Braflix:      https://braflix.dev/embed/movie/{tmdbId}
+ * Braflix:      /th-player/embed/movie/{tmdbId} (cleaned local player; ads off)
  */
+
+import { getBasePath } from "../config/base.js";
 
 const STORAGE_KEY = "lantaw-stream-provider";
 const ACCENT_HEX = "ff0a43";
@@ -13,7 +15,10 @@ const ACCENT_QS = `%23${ACCENT_HEX}`;
 
 /** @typedef {"cinesrc"|"vidcore"|"braflix"} StreamProviderId */
 
-/** @type {Array<{id: StreamProviderId, label: string, origin: string, hint: string, remoteSync: boolean, allowSandbox: boolean, referrerPolicy: string}>} */
+const DEFAULT_SANDBOX =
+  "allow-scripts allow-same-origin allow-forms allow-presentation allow-pointer-lock";
+
+/** @type {Array<{id: StreamProviderId, label: string, origin: string, hint: string, remoteSync: boolean, allowSandbox: boolean, sandbox?: string, referrerPolicy: string}>} */
 export const STREAM_PROVIDERS = [
   {
     id: "cinesrc",
@@ -40,9 +45,11 @@ export const STREAM_PROVIDERS = [
     origin: "https://braflix.dev",
     hint: "Multi-source backup",
     remoteSync: false,
-    // Braflix shows “unable to view” under a tight sandbox / empty referrer
-    // even when a source still plays — match their docs (open iframe).
-    allowSandbox: false,
+    // Served from /th-player so the embed's own ad scripts never load.
+    // allow-same-origin is required for the player to start; popups stay blocked.
+    allowSandbox: true,
+    sandbox:
+      "allow-scripts allow-same-origin allow-forms allow-presentation allow-pointer-lock allow-fullscreen",
     referrerPolicy: "origin",
   },
 ];
@@ -65,6 +72,13 @@ export function getStreamProviderMeta(provider = getStreamProvider()) {
     STREAM_PROVIDERS.find((p) => p.id === provider) ||
     STREAM_PROVIDERS.find((p) => p.id === DEFAULT_STREAM_PROVIDER)
   );
+}
+
+/** Sandbox tokens for this provider. Empty when the provider must stay unsandboxed. */
+export function iframeSandboxValue(provider = getStreamProvider()) {
+  const meta = getStreamProviderMeta(provider);
+  if (!meta.allowSandbox) return "";
+  return meta.sandbox || DEFAULT_SANDBOX;
 }
 
 /** Active movie/TV embed provider (persisted in localStorage). */
@@ -176,9 +190,15 @@ function buildBraflixUrl({ mediaType, id, s, e, autoplay, startAt }) {
   const params = new URLSearchParams();
   params.set("primaryColor", ACCENT_HEX);
   params.set("color", ACCENT_HEX);
+  // Their player turns the pre-roll off when ads=0.
+  params.set("ads", "0");
   if (autoplay) params.set("autoplay", "true");
   if (startAt > 0) params.set("startAt", String(startAt));
-  return buildPathEmbedUrl(BRAFLIX_ORIGIN, { mediaType, id, s, e, params });
+  const path =
+    mediaType === "tv"
+      ? `/th-player/embed/tv/${id}/${s}/${e}`
+      : `/th-player/embed/movie/${id}`;
+  return `${getBasePath()}${path}?${params.toString()}`;
 }
 
 export function buildStreamUrl({
@@ -228,11 +248,9 @@ function iframeAttrs(streamUrl, { deferSrc = false, provider = getStreamProvider
     ? `src="about:blank" data-src="${escapeAttr(streamUrl)}"`
     : `src="${escapeAttr(streamUrl)}"`;
   const meta = getStreamProviderMeta(provider);
-  const allowSandbox = meta.allowSandbox;
+  const sandbox = iframeSandboxValue(provider);
   // Intentionally omit allow-popups and allow-top-navigation*.
-  const sandboxAttr = allowSandbox
-    ? `sandbox="allow-scripts allow-same-origin allow-forms allow-presentation allow-pointer-lock"`
-    : "";
+  const sandboxAttr = sandbox ? `sandbox="${escapeAttr(sandbox)}"` : "";
   const referrerPolicy = meta.referrerPolicy || "origin";
   return `
           id="stream-iframe"

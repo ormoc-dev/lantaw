@@ -71,7 +71,20 @@ export async function CategoryView(root, { categoryId } = {}) {
   root.innerHTML = "";
   root.appendChild(page);
 
+  let catalogKey = "";
+  const catalogFingerprint = (data) =>
+    JSON.stringify({
+      results: (data?.results || []).map((item) => item?.id),
+      sections: (data?.sections || []).map((section) => [
+        section?.id,
+        (section?.items || []).map((item) => item?.id),
+      ]),
+    });
+
   const paintCatalog = (data) => {
+    const nextKey = catalogFingerprint(data);
+    if (nextKey === catalogKey && body.childElementCount) return;
+    catalogKey = nextKey;
     const results = data?.results || [];
     const sections = data?.sections || [];
     body.querySelector(".home-hero")?._unmountFeatured?.();
@@ -145,6 +158,11 @@ export async function CategoryView(root, { categoryId } = {}) {
   }
 
   return {
+    resume() {
+      getCategoryItems(category.id)
+        .then((data) => paintCatalog(data))
+        .catch(() => {});
+    },
     unmount: () => {
       body.querySelector(".home-hero")?._unmountFeatured?.();
       top.unmount();

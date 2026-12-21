@@ -41,6 +41,18 @@
     }
   ],
   "rewrites": [
+    {
+      "source": "/th-player/embed/:type/:id/:s/:e",
+      "destination": "/api/th-player?kind=page&type=:type&id=:id&s=:s&e=:e"
+    },
+    {
+      "source": "/th-player/embed/:type/:id",
+      "destination": "/api/th-player?kind=page&type=:type&id=:id"
+    },
+    {
+      "source": "/th-player/assets/:file",
+      "destination": "/api/th-player?kind=asset&file=:file"
+    },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

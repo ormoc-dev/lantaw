@@ -313,11 +313,28 @@ export async function createCommunityPost({ kind = "post", body = "", file = nul
   };
 }
 
-export async function updateCommunityPost(postId, body) {
+async function uploadPostImage(sb, user, file) {
+  assertImage(file);
+  const imagePath = `${user.id}/${crypto.randomUUID()}.${imageExt(file)}`;
+  const { error: upErr } = await sb.storage.from(BUCKET).upload(imagePath, file, {
+    upsert: false,
+    contentType: file.type,
+    cacheControl: "3600",
+  });
+  if (upErr) throw setupError(upErr);
+  const { data: pub } = sb.storage.from(BUCKET).getPublicUrl(imagePath);
+  return { imagePath, imageUrl: pub?.publicUrl || null };
+}
+
+export async function updateCommunityPost(postId, bodyOrPatch, maybePatch) {
   const user = await getUser();
   if (!user) throw new Error("Sign in to edit");
 
-  const text = String(body || "").trim();
+  const patchIn =
+    bodyOrPatch && typeof bodyOrPatch === "object"
+      ? bodyOrPatch
+      : { ...(maybePatch || {}), body: bodyOrPatch };
+  const text = String(patchIn.body || "").trim();
   if (text.length > POST_MAX) {
     throw new Error(`Keep posts under ${POST_MAX} characters`);
   }
@@ -325,15 +342,37 @@ export async function updateCommunityPost(postId, body) {
   const sb = getSupabase();
   const { data: existing, error: readErr } = await sb
     .from(POSTS)
-    .select("id, user_id, image_url")
+    .select("id, user_id, kind, image_path, image_url")
     .eq("id", postId)
     .maybeSingle();
   if (readErr) throw setupError(readErr);
   if (!existing) throw new Error("Post not found");
   if (existing.user_id !== user.id) throw new Error("You can only edit your own posts");
-  if (!text && !existing.image_url) throw new Error("Write something or keep the photo");
 
-  const patch = { body: text, updated_at: new Date().toISOString() };
+  let nextPath = existing.image_path || null;
+  let nextUrl = existing.image_url || null;
+  let uploadedPath = null;
+  if (patchIn.file) {
+    const uploaded = await uploadPostImage(sb, user, patchIn.file);
+    uploadedPath = uploaded.imagePath;
+    nextPath = uploaded.imagePath;
+    nextUrl = uploaded.imageUrl;
+  } else if (patchIn.removeImage) {
+    nextPath = null;
+    nextUrl = null;
+  }
+  if (!text && !nextUrl) {
+    if (uploadedPath) sb.storage.from(BUCKET).remove([uploadedPath]).catch(() => {});
+    throw new Error("Write something or keep a photo");
+  }
+
+  const patch = {
+    body: text,
+    kind: normalizeKind(patchIn.kind || existing.kind),
+    image_path: nextPath,
+    image_url: nextUrl,
+    updated_at: new Date().toISOString(),
+  };
   let { data, error } = await sb
     .from(POSTS)
     .update(patch)
@@ -343,9 +382,10 @@ export async function updateCommunityPost(postId, body) {
     .maybeSingle();
 
   if (error && /updated_at|schema cache|column/i.test(error.message || "")) {
+    const { updated_at, ...withoutStamp } = patch;
     ({ data, error } = await sb
       .from(POSTS)
-      .update({ body: text })
+      .update(withoutStamp)
       .eq("id", postId)
       .eq("user_id", user.id)
       .select(
@@ -354,10 +394,17 @@ export async function updateCommunityPost(postId, body) {
       .maybeSingle());
   }
   if (error) {
+    if (uploadedPath) sb.storage.from(BUCKET).remove([uploadedPath]).catch(() => {});
     if (/policy|row-level|permission/i.test(error.message || "")) {
       throw new Error(REACT_HINT);
     }
     throw setupError(error);
+  }
+  if (
+    existing.image_path &&
+    existing.image_path !== nextPath
+  ) {
+    sb.storage.from(BUCKET).remove([existing.image_path]).catch(() => {});
   }
   return data;
 }
